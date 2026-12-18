@@ -1,0 +1,22 @@
+# Keil 编译输出
+/MDK-ARM/Objects/
+/MDK-ARM/Listings/
+
+# Keil 用户界面配置
+/MDK-ARM/*.uvguix.*
+/MDK-ARM/*.uvgui.*
+
+# EIDE 编译输出
+/MDK-ARM/VSCode/build/
+
+# EIDE 临时文件
+/MDK-ARM/VSCode/.eide/log/
+/MDK-ARM/VSCode/.eide.usr.ctx.json
+
+# 调试日志
+JLinkLog.txt
+JLinkSettings.ini
+
+# Windows 系统文件
+Thumbs.db
+Desktop.ini
