@@ -1,5 +1,5 @@
-- # STM32 机械臂控制系统
-基于STM32F103C8T6 的械臂控制系统。
+# STM32 机械臂控制系统
+基于 STM32F103C8T6 的机械臂控制系统，支持 Keil 和 EIDE 双开发环境。
 ## 开发环境
 - Keil MDK
 - VS Code + EIDE
