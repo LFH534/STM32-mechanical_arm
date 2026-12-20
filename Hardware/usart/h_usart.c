@@ -122,7 +122,7 @@ void USART_SendByte(USART_TypeDef *USARTx, u8 data)
  */
 void USART_SendString(USART_TypeDef *USARTx, unsigned char *str)
 {
-    u8 i = 0;
+    u16 i = 0;
     while (str[i] != '\0')
     {
         USART_SendByte(USARTx, str[i]);
