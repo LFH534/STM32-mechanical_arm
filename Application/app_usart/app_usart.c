@@ -19,7 +19,7 @@ void APP_USART_Run(void)
             Parse_cmd(USART1_Receive_buf);
             break;
         case MODE_SINGLE:
-            //USART_Printf(USART_DEBUG, "BUF:%s\r\n", USART1_Receive_buf);
+            USART_Printf(USART_DEBUG, "BUF:%s\r\n", USART1_Receive_buf);
             Parse_action(USART1_Receive_buf);
             break;
         case MODE_MULTI:
@@ -43,59 +43,3 @@ void APP_USART_Run(void)
         USART3_Get_OK = 0;
     }
 }
-
-// static void Parse_action(u8 *str)
-// {
-//     Send_action(str);
-
-//     u16 index, pwm, time = 0,i = 0;
-//      while (str[i])
-//      {
-//          if (str[i] == '#')
-//          {
-//              index = 0;
-//              i++;
-//              while (str[i] && str[i] != 'P')
-//              {
-//                  index = index * 10 + str[i] - '0';
-//                  i++;
-//              }
-//          }
-//          else if (str[i] == 'P')
-//          {
-//              pwm = 0;
-//              i++;
-//              while (str[i] && str[i] != 'T')
-//              {
-//                  pwm = pwm * 10 + str[i] - '0';
-//                  i++;
-//              }
-//          }
-//          else if (str[i] == 'T')
-//          {
-//              time = 0;
-//              i++;
-//              while (str[i] && str[i] != '!')
-//              {
-//                  time = time * 10 + str[i] - '0';
-//                  i++;
-//              }
-//              printf("index:%d pwm:%d time:%d\r\n", index, pwm, time);
-//              if (index == 255)
-//              {
-//                  for (index = 0; index < SERVO_NUM; index++)
-//                  {
-//                      Servo_MoveTo(index, pwm, time);
-//                  }
-//              }
-//              else
-//              {
-//                  Servo_MoveTo(index, pwm, time);
-//              }
-//          }
-//          else
-//          {
-//              i++;
-//          }
-//      }
-// }

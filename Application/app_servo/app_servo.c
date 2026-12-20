@@ -12,40 +12,50 @@ static uint16_t GetMaxTime(u8 *str);
 
 Servo_Info_t Servo_Info;
 
-static u32 action_time = 0;
+static u32 action_time = 0; // 当前动作组的最长运动时间（ms）
 
 typedef struct
 {
-	int start;
-	int end;
-	int times;
-	int current;
-	int remain;
-	u8 run_status;
+	int start;	   // 起始组号
+	int end;	   // 结束组号
+	int times;	   // 设定循环次数，0 表示无限循环
+	int current;   // 下一次要执行的组号
+	int remain;	   // 剩余次数
+	u8 run_status; // 0 停止，1 运行
 } Group_t;
 
 static Group_t Group;
 
 void Send_action(u8 *str)
 {
-	USART1_Get_OK = 1;
-	USART_SendString(USART3, str);
-	USART1_Get_OK = 0;
+	USART1_Get_OK = 1;			   // 转发期间丢弃 USART1 收到的新字节
+	USART_SendString(USART3, str); // 通过 USART3 转发指令给总线舵机
+	USART1_Get_OK = 0;			   // 允许接收中断继续写入缓冲区
 }
 
 /**
- * @brief 解析类似#000P1500T1500!指令
+ * @brief 转发动作指令到总线舵机，并解析本地 PWM 舵机参数
  * 1.判断是否为配置偏移量
  * 2.判断是否原地停止执行
  * 3.舵机正常执行
- * @param USARTx_Receive_buf 串口1接收数据
+ * @param USARTx_Receive_buf 动作指令字符串，可来自串口或 Flash
+ *
+ * #000P1500T1500!    0 号舵机用 1500 ms 移到中位
+ * {#000P1400T1000!#001P1600T1500!}       同时控制两台舵机
+ * {G0002#000P1400T1000!#001P1600T1500!}  第 2 组的执行格式
+ * #000PSCK+100!      设置正偏差
+ * #000PSCK-100!      设置负偏差
+ * #000PSCK+000!      清零偏差
+ * #000PDST!          0 号舵机原地停止
+ * #255PDST!          全部舵机原地停止
+
  */
 void Parse_action(u8 *USARTx_Receive_buf)
 {
-	Send_action(USARTx_Receive_buf);
+	Send_action(USARTx_Receive_buf); // 发送指令到总线舵机
 	u16 index, time = 0, i = 0;
 	int diff;			// 偏移量
-	int USART_Recv_len; // 串口接收数据长度
+	int USART_Recv_len; // 动作指令字符串长度
 	float pwm;
 
 	// #000PSCK+000!
@@ -63,7 +73,7 @@ void Parse_action(u8 *USARTx_Receive_buf)
 			{
 				diff = -diff;
 			}
-			// 舵机位置移动到新的偏差值位置,先去掉旧偏差再加上新偏差
+			// 从当前脉宽中减去旧偏差，再加上新偏差
 			pwm = Servo[index].current = Servo[index].current - Servo_Info.diff[index] + diff;
 
 			if (pwm > 2490)
@@ -74,7 +84,7 @@ void Parse_action(u8 *USARTx_Receive_buf)
 			// 将偏差值保存到结构体
 			Servo_Info.diff[index] = diff;
 			Servo_MoveTo(index, pwm, 0);
-			// 把Servo_Info参数存储到flash闪存
+			// 将配置写入 Flash
 			Save_Servo_Info();
 		}
 	} // 原地停止执行#000PDST!
@@ -130,7 +140,7 @@ void Parse_action(u8 *USARTx_Receive_buf)
 					time = time * 10 + USARTx_Receive_buf[i] - '0';
 					i++;
 				}
-				printf("index:%d pwm:%f time:%d\r\n", index, pwm, time);
+				//printf("index:%d pwm:%f time:%d\r\n", index, pwm, time);
 				if (index == 255)
 				{
 					for (index = 0; index < SERVO_NUM; index++)
@@ -156,24 +166,24 @@ void Parse_action(u8 *USARTx_Receive_buf)
 /**
  * @brief 保存机械臂配置参数
  *
- * @return int16_t 0成功 -1失败
+ * @return 保存成功返回 0，写入失败返回 -1
  */
 static int16_t Save_Servo_Info(void)
 {
-	Servo_Info.flag = FLAG_VERIFY; // 校验标志
+	Servo_Info.flag = FLAG_VERIFY; // 配置有效标志
 	int16_t Recv = SPI_FLASH_WriteSector(SERVO_INFO_ADDR, (u8 *)&Servo_Info, sizeof(Servo_Info));
 	if (Recv < 0)
 	{
 		return -1;
 	}
-	USART_Printf(USART_DEBUG,"Save servo info success\r\n");
+	USART_Printf(USART_DEBUG, "Save servo info success\r\n");
 	return 0;
 }
 
 /**
- * @brief 读机械臂配置,并校验
+ * @brief 从 Flash 读取配置并检查有效标志
  *
- * @return int16_t
+ * @return 读取成功返回 0，读取失败或标志无效返回 -1
  */
 static int16_t Read_Servo_Info(void)
 {
@@ -193,9 +203,9 @@ static int16_t Read_Servo_Info(void)
 }
 
 /**
- * @brief 机械臂参数初始化
+ * @brief 设置各舵机的初始脉宽，并执行有效的开机预存命令
  *
- * @return 成功0 失败-1
+ * @return 始终返回 0，读取失败时使用零偏差并跳过预存命令
  */
 int16_t APP_SERVO_Init(void)
 {
@@ -212,23 +222,39 @@ int16_t APP_SERVO_Init(void)
 	{
 		Parse_action(Servo_Info.pre_cmd);
 	}
-	
 
 	return 0;
 }
 
 /**
- * @brief
+ * @brief 保存动作组，或设置、清除开机预存命令
  *
- * @param str
+ * @param str 串口收到的保存指令，普通动作组会原地替换首尾字符
+ *
+ * 指令示例
+ * @verbatim
+ * <G0000#000P1500T1000!>                 保存第 0 组
+ * <G0002#000P1400T1000!#001P1600T1500!>  保存第 2 组
+ * <$G0000#000P1500T1500!>                设置开机动作
+ * <$!>                                   清除开机动作
+ * @endverbatim
  */
 void Save_action(u8 *str)
 {
+	Group.run_status = 0;	//结束旧循环避免新动作被旧动作组执行	
 	// 清除开机预存命令	<$!>
 	if (str[0] == '<' && str[1] == '$' && str[2] == '!' && str[3] == '>')
 	{
 		memset(&Servo_Info.pre_cmd[PRE_CMD_SIZE], 0, sizeof(Servo_Info.pre_cmd[PRE_CMD_SIZE]));
-		Save_Servo_Info();
+		if (Save_Servo_Info()==0)
+		{
+			USART_Printf(USART_DEBUG,"@CLEAR PRE_CMD OK!");
+		}else
+		{
+			USART_Printf(USART_DEBUG,"E");
+			return;
+		}
+		
 		return;
 	} // 设置开机预存命令 		//<$G0000#000P1500T1500!>
 	else if (str[0] == '<' && str[1] == '$' && str[2] == 'G')
@@ -238,20 +264,29 @@ void Save_action(u8 *str)
 		int len = strlen((char *)str);
 		if (len >= PRE_CMD_SIZE)
 		{
+			USART_Printf(USART_DEBUG, "E");
 			return;
 		}
+		
 		// 先清空预存命令数组
 		memset(&Servo_Info.pre_cmd, 0, sizeof(Servo_Info.pre_cmd));
 
-		// // 去掉<>并复制到预存命令数组
-		memcpy(Servo_Info.pre_cmd, str+1, len-1);
-		
+		// 将 <$G> 转为 {G}，开机时可直接解析
+		memcpy(Servo_Info.pre_cmd, str + 1, len - 1);
+
 		Servo_Info.pre_cmd[0] = '{';
-		Servo_Info.pre_cmd[len-2] = '}';
+		Servo_Info.pre_cmd[len - 2] = '}';
 		Servo_Info.pre_cmd[PRE_CMD_SIZE] = FLAG_VERIFY;
-		Save_Servo_Info();
+		if(Save_Servo_Info() == 0)
+		{
+			USART_Printf(USART_DEBUG,"@SET PRE_CMD OK!");
+		}else
+		{
+			USART_Printf(USART_DEBUG, "E");
+			return;
+		}
 		return;
-	} // 保存0号动作组	<G0000#000P1500T1000!>
+	} // 保存普通动作组，例如 <G0000#000P1500T1000!>
 	else if (str[0] == '<' && str[1] == 'G' && str[6] == '#')
 	{
 		u16 Group_index = 0;
@@ -260,32 +295,41 @@ void Save_action(u8 *str)
 		for (u8 i = 2; i <= 5; i++)
 		{
 			if (str[i] < '0' || str[i] > '9')
+			{
+				USART_Printf(USART_DEBUG, "E");
 				return;
-
+			}
+				
 			Group_index = Group_index * 10 + (str[i] - '0');
 		}
 
 		u32 Group_addr = Group_index * ACTION_SIZE; // 每页256,按动作组编号进行存储
 		u16 len = strlen((char *)str);
 
-		// 判断是否超过也大小并增加命令判断
+		// 检查指令长度和结束符
 		if (len >= ACTION_SIZE || str[len - 1] != '>')
 		{
+			USART_Printf(USART_DEBUG, "E");
 			return;
 		}
+
 		// 替换<>为{}.保证后续读取的时候直接执行
 		str[0] = '{';
 		str[len - 1] = '}';
 
 		if (SPI_FLASH_WriteSector(Group_addr, str, len + 1) == 0)
 		{
-			USART_Printf(USART_DEBUG, "Servo group save in flash success\r\n");
+			USART_Printf(USART_DEBUG, "A");
+		}
+		else
+		{
+			USART_Printf(USART_DEBUG, "E");
 		}
 	}
 }
 
 /**
- * @brief 从flash闪存读取并打印动作组
+ * @brief 从 Flash 读取并打印指定范围内的动作组
  *
  * @param start 起始组
  * @param end 结束组
@@ -302,7 +346,7 @@ static void Print_group(int start, int end)
 			continue;
 		}
 		buf[ACTION_SIZE - 1] = '\0';
-		USART_Printf(USART_DEBUG, "Group%d: %02X %02X\r\n",i, buf[0], buf[1]);
+		USART_Printf(USART_DEBUG, "Group%d: %02X %02X\r\n", i, buf[0], buf[1]);
 		if (buf[0] == '{' && buf[1] == 'G')
 		{
 			USART_SendString(USART_DEBUG, buf);
@@ -312,10 +356,10 @@ static void Print_group(int start, int end)
 }
 
 /**
- * @brief 获取动作组执行最大时间
+ * @brief 查找动作组中最长的舵机运动时间
  *
- * @param str
- * @return 最大执行时间
+ * @param str 动作组指令字符串
+ * @return 最长运动时间（ms）
  */
 uint16_t GetMaxTime(u8 *str)
 {
@@ -348,9 +392,9 @@ uint16_t GetMaxTime(u8 *str)
 }
 
 /**
- * @brief 打印单个动作组
+ * @brief 读取并启动指定动作组，记录本组运动时间
  *
- * @param gid 组id
+ * @param gid 动作组编号
  */
 static void Do_group_once(int gid)
 {
@@ -372,6 +416,23 @@ static void Do_group_once(int gid)
  * @brief 舵机命令解析函数
  *
  * @param cmd 命令
+ *
+ * 指令示例
+ * @verbatim
+ * $DRS!        测试通信
+ * $DST!        停止全部舵机并退出动作组循环
+ * $DST:2!      停止 2 号舵机，总线转发 #002PDST!
+ * $RST!        重启单片机
+ * $CGP:0-5!    查询第 0 至 5 组
+ * $PTG:0-5!    读取并打印第 0 至 5 组，与 $CGP 共用查询逻辑
+ * $DGS:2!      执行第 2 组一次
+ * $DGT:0-2,3!  按 0、1、2 的顺序执行 3 轮
+ * $DGT:2-0,3!  按 2、1、0 的顺序执行 3 轮
+ * $DGT:0-2,0!  无限循环，发送 $DST! 停止
+ * $DJR!        退出循环，全部舵机用 2000 ms 回中
+ * $GETA!       请求应答 AAA
+ * $BEEP!       蜂鸣器响一次
+ * @endverbatim
  */
 void Parse_cmd(u8 *cmd)
 {
@@ -403,11 +464,11 @@ void Parse_cmd(u8 *cmd)
 		USART_Printf(USART_DEBUG, "Reset successful\r\n");
 		NVIC_SystemReset();
 	}
-	else if (strncmp((char *)cmd, "$CGP:", 5) == 0 ||  strncmp((char *)cmd, "$PTG:", 5) == 0) // 查询动作组
+	else if (strncmp((char *)cmd, "$CGP:", 5) == 0 || strncmp((char *)cmd, "$PTG:", 5) == 0) // 查询动作组
 	{
 		int start, end;
 		int temp;
-		if (sscanf((char *)cmd+5, "%4d-%4d!", &start, &end) == 2) // 解包出查询动作组起始和结尾
+		if (sscanf((char *)cmd + 5, "%4d-%4d!", &start, &end) == 2) // 解包出查询动作组起始和结尾
 		{
 			if (start >= 0 && start < 10000 &&
 				end >= 0 && end < 10000)
@@ -431,6 +492,7 @@ void Parse_cmd(u8 *cmd)
 		{
 			if (gid >= 0 && gid < 10000 && end == '!')
 			{
+				Group.run_status = 0;	// 退出原有动作组循环,下一次旧循环动作组不执行
 				Do_group_once(gid);
 			}
 		}
@@ -445,7 +507,7 @@ void Parse_cmd(u8 *cmd)
 		{
 			if (start >= 0 && start < 10000 && end >= 0 && end < 10000 && times >= 0 && ch == '!')
 			{
-				action_time = 0;
+				action_time = 0; // 收到新任务后，第一组无需等待
 				Group.start = start;
 				Group.end = end;
 				Group.times = times;
@@ -459,7 +521,7 @@ void Parse_cmd(u8 *cmd)
 	else if (strcmp((char *)cmd, "$DJR!") == 0)
 	{
 		Group.run_status = 0;				   // 停止动作组循环
-		Parse_action((u8 *)"#255P1500T2000!"); // 全部舵机回中
+		Parse_action((u8 *)"#255P1500T2000!"); // 全部舵机回初始位置
 	}
 	else if (strcmp((char *)cmd, "$GETA!") == 0)
 	{
@@ -471,42 +533,47 @@ void Parse_cmd(u8 *cmd)
 	}
 }
 
+// 主循环反复调用，每次最多启动一个动作组
 void Loop_action(void)
 {
-	static u32 last_time = 0;
+	static u32 last_time = 0; // 上一次启动动作组
 
-	if (Group.run_status == 0)
+	if (Group.run_status == 0) // 空闲时直接返回
 	{
 		return;
 	}
 
+	// 上一组的运动时间已到，才处理下一步
 	if (millis() - last_time >= action_time)
 	{
 		last_time = millis();
 
+		// 最后一组发出时剩余次数已减为 0，等它的运动时间到再结束
 		if (Group.times != 0 && Group.remain == 0)
 		{
 			Group.run_status = 0;
-			USART_Printf(USART_DEBUG,"@GroupDone\r\n");
+			USART_Printf(USART_DEBUG, "@GroupDone");
 			return;
 		}
+		// 启动当前组，随后更新下一次要执行的组号
 		Do_group_once(Group.current);
 		if (Group.current == Group.end)
 		{
+			// 本轮最后一组已发出，回到起始组
 			Group.current = Group.start;
 			if (Group.times != 0)
 			{
+				// 每发完一轮减一次
 				Group.remain--;
 			}
 		}
 		else if (Group.start < Group.end)
 		{
-			Group.current++;
+			Group.current++; // 正向执行
 		}
 		else
 		{
-			Group.current--;
+			Group.current--; // 反向执行
 		}
 	}
 }
-
