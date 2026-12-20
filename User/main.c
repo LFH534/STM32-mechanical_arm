@@ -4,9 +4,8 @@ void SWJ_GPIO_Init(void)
 {
 	// 开启GPIOA,GPIOB,AFIO时钟
 	RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOB | RCC_APB2Periph_AFIO, ENABLE);
-
-	// 释放舵机用的 PB3、PB4，保留 SWD 调试。
-	GPIO_PinRemapConfig(GPIO_Remap_SWJ_JTAGDisable, ENABLE);
+	// 释放调试引脚
+	GPIO_PinRemapConfig(GPIO_Remap_SWJ_Disable, ENABLE);
 }
 
 int main()

@@ -98,6 +98,8 @@ virtualFolder:
         - path: ../../Hardware/timer/h_timer.h
         - path: ../../Hardware/usart/h_usart.c
         - path: ../../Hardware/usart/h_usart.h
+        - path: ../../Hardware/ps2/h_ps2.c
+        - path: ../../Hardware/ps2/h_ps2.h
       folders: []
     - name: Application
       files:
@@ -139,6 +141,7 @@ targets:
         - ../../Application/app_servo
         - .cmsis/include
         - ../RTE/_Target 1
+        - ../../Hardware/ps2
       libList: []
     excludeList: []
     settings:
