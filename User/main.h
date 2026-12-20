@@ -22,6 +22,7 @@
 #include "h_flash.h"
 #include "h_servo.h"
 #include "app_servo.h"
+#include "h_ps2.h"
 
 
 //初始化配置

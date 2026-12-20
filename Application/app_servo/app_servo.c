@@ -436,6 +436,7 @@ static void Do_group_once(int gid)
  */
 void Parse_cmd(u8 *cmd)
 {
+	
 	if (strcmp((char *)cmd, "$DRS!") == 0) // 通信测试
 	{
 		USART_Printf(USART_DEBUG, "Communication test successful\r\n");

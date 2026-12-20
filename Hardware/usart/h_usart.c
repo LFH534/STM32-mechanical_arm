@@ -346,7 +346,7 @@ void USART3_IRQHandler(void)
 
             break;
         case RX_RECEIVING: // 正在接收
-            if (buf_index > UART_BUF_SIZE)
+            if (buf_index >= UART_BUF_SIZE - 1)
             {
                 USART3_rx = RX_WAIT_HEAD;
                 USART3_md = MODE_CMD;
