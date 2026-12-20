@@ -12,27 +12,26 @@ static uint16_t GetMaxTime(u8 *str);
 
 Servo_Info_t Servo_Info;
 
-static u32 action_time = 0;  // 当前动作组的最长运动时间（ms）
+static u32 action_time = 0; // 当前动作组的最长运动时间（ms）
 
 typedef struct
 {
-	int start;  // 起始组号
-	int end;  // 结束组号
-	int times;  // 设定循环次数，0 表示无限循环
-	int current;  // 下一次要执行的组号
-	int remain;  // 有限循环中尚未发完指令的轮数
-	u8 run_status;  // 0 停止，1 运行
+	int start;	   // 起始组号
+	int end;	   // 结束组号
+	int times;	   // 设定循环次数，0 表示无限循环
+	int current;   // 下一次要执行的组号
+	int remain;	   // 剩余次数
+	u8 run_status; // 0 停止，1 运行
 } Group_t;
 
 static Group_t Group;
 
 void Send_action(u8 *str)
 {
-	USART1_Get_OK = 1;  // 转发期间丢弃 USART1 收到的新字节
-	USART_SendString(USART3, str);  // 通过 USART3 转发指令给总线舵机
-	USART1_Get_OK = 0;  // 允许接收中断继续写入缓冲区
+	USART1_Get_OK = 1;			   // 转发期间丢弃 USART1 收到的新字节
+	USART_SendString(USART3, str); // 通过 USART3 转发指令给总线舵机
+	USART1_Get_OK = 0;			   // 允许接收中断继续写入缓冲区
 }
-
 
 /**
  * @brief 转发动作指令到总线舵机，并解析本地 PWM 舵机参数
@@ -49,14 +48,14 @@ void Send_action(u8 *str)
  * #000PSCK+000!      清零偏差
  * #000PDST!          0 号舵机原地停止
  * #255PDST!          全部舵机原地停止
- 
+
  */
 void Parse_action(u8 *USARTx_Receive_buf)
 {
 	Send_action(USARTx_Receive_buf); // 发送指令到总线舵机
 	u16 index, time = 0, i = 0;
 	int diff;			// 偏移量
-	int USART_Recv_len;  // 动作指令字符串长度
+	int USART_Recv_len; // 动作指令字符串长度
 	float pwm;
 
 	// #000PSCK+000!
@@ -74,7 +73,7 @@ void Parse_action(u8 *USARTx_Receive_buf)
 			{
 				diff = -diff;
 			}
-		// 从当前脉宽中减去旧偏差，再加上新偏差
+			// 从当前脉宽中减去旧偏差，再加上新偏差
 			pwm = Servo[index].current = Servo[index].current - Servo_Info.diff[index] + diff;
 
 			if (pwm > 2490)
@@ -85,7 +84,7 @@ void Parse_action(u8 *USARTx_Receive_buf)
 			// 将偏差值保存到结构体
 			Servo_Info.diff[index] = diff;
 			Servo_MoveTo(index, pwm, 0);
-		// 将配置写入 Flash
+			// 将配置写入 Flash
 			Save_Servo_Info();
 		}
 	} // 原地停止执行#000PDST!
@@ -141,7 +140,7 @@ void Parse_action(u8 *USARTx_Receive_buf)
 					time = time * 10 + USARTx_Receive_buf[i] - '0';
 					i++;
 				}
-				printf("index:%d pwm:%f time:%d\r\n", index, pwm, time);
+				//printf("index:%d pwm:%f time:%d\r\n", index, pwm, time);
 				if (index == 255)
 				{
 					for (index = 0; index < SERVO_NUM; index++)
@@ -171,7 +170,7 @@ void Parse_action(u8 *USARTx_Receive_buf)
  */
 static int16_t Save_Servo_Info(void)
 {
-	Servo_Info.flag = FLAG_VERIFY;  // 配置有效标志
+	Servo_Info.flag = FLAG_VERIFY; // 配置有效标志
 	int16_t Recv = SPI_FLASH_WriteSector(SERVO_INFO_ADDR, (u8 *)&Servo_Info, sizeof(Servo_Info));
 	if (Recv < 0)
 	{
@@ -242,11 +241,20 @@ int16_t APP_SERVO_Init(void)
  */
 void Save_action(u8 *str)
 {
+	Group.run_status = 0;	//结束旧循环避免新动作被旧动作组执行	
 	// 清除开机预存命令	<$!>
 	if (str[0] == '<' && str[1] == '$' && str[2] == '!' && str[3] == '>')
 	{
 		memset(&Servo_Info.pre_cmd[PRE_CMD_SIZE], 0, sizeof(Servo_Info.pre_cmd[PRE_CMD_SIZE]));
-		Save_Servo_Info();
+		if (Save_Servo_Info()==0)
+		{
+			USART_Printf(USART_DEBUG,"@CLEAR PRE_CMD OK!");
+		}else
+		{
+			USART_Printf(USART_DEBUG,"E");
+			return;
+		}
+		
 		return;
 	} // 设置开机预存命令 		//<$G0000#000P1500T1500!>
 	else if (str[0] == '<' && str[1] == '$' && str[2] == 'G')
@@ -256,20 +264,29 @@ void Save_action(u8 *str)
 		int len = strlen((char *)str);
 		if (len >= PRE_CMD_SIZE)
 		{
+			USART_Printf(USART_DEBUG, "E");
 			return;
 		}
+		
 		// 先清空预存命令数组
 		memset(&Servo_Info.pre_cmd, 0, sizeof(Servo_Info.pre_cmd));
 
-		// 将 <$G...> 转为 {G...}，开机时可直接解析
+		// 将 <$G> 转为 {G}，开机时可直接解析
 		memcpy(Servo_Info.pre_cmd, str + 1, len - 1);
 
 		Servo_Info.pre_cmd[0] = '{';
 		Servo_Info.pre_cmd[len - 2] = '}';
 		Servo_Info.pre_cmd[PRE_CMD_SIZE] = FLAG_VERIFY;
-		Save_Servo_Info();
+		if(Save_Servo_Info() == 0)
+		{
+			USART_Printf(USART_DEBUG,"@SET PRE_CMD OK!");
+		}else
+		{
+			USART_Printf(USART_DEBUG, "E");
+			return;
+		}
 		return;
-	}  // 保存普通动作组，例如 <G0000#000P1500T1000!>
+	} // 保存普通动作组，例如 <G0000#000P1500T1000!>
 	else if (str[0] == '<' && str[1] == 'G' && str[6] == '#')
 	{
 		u16 Group_index = 0;
@@ -278,8 +295,11 @@ void Save_action(u8 *str)
 		for (u8 i = 2; i <= 5; i++)
 		{
 			if (str[i] < '0' || str[i] > '9')
+			{
+				USART_Printf(USART_DEBUG, "E");
 				return;
-
+			}
+				
 			Group_index = Group_index * 10 + (str[i] - '0');
 		}
 
@@ -289,15 +309,21 @@ void Save_action(u8 *str)
 		// 检查指令长度和结束符
 		if (len >= ACTION_SIZE || str[len - 1] != '>')
 		{
+			USART_Printf(USART_DEBUG, "E");
 			return;
 		}
+
 		// 替换<>为{}.保证后续读取的时候直接执行
 		str[0] = '{';
 		str[len - 1] = '}';
 
 		if (SPI_FLASH_WriteSector(Group_addr, str, len + 1) == 0)
 		{
-			USART_Printf(USART_DEBUG, "Servo group save in flash success\r\n");
+			USART_Printf(USART_DEBUG, "A");
+		}
+		else
+		{
+			USART_Printf(USART_DEBUG, "E");
 		}
 	}
 }
@@ -410,6 +436,7 @@ static void Do_group_once(int gid)
  */
 void Parse_cmd(u8 *cmd)
 {
+	
 	if (strcmp((char *)cmd, "$DRS!") == 0) // 通信测试
 	{
 		USART_Printf(USART_DEBUG, "Communication test successful\r\n");
@@ -466,6 +493,7 @@ void Parse_cmd(u8 *cmd)
 		{
 			if (gid >= 0 && gid < 10000 && end == '!')
 			{
+				Group.run_status = 0;	// 退出原有动作组循环,下一次旧循环动作组不执行
 				Do_group_once(gid);
 			}
 		}
@@ -480,7 +508,7 @@ void Parse_cmd(u8 *cmd)
 		{
 			if (start >= 0 && start < 10000 && end >= 0 && end < 10000 && times >= 0 && ch == '!')
 			{
-				action_time = 0;  // 收到新任务后，第一组无需等待
+				action_time = 0; // 收到新任务后，第一组无需等待
 				Group.start = start;
 				Group.end = end;
 				Group.times = times;
@@ -509,9 +537,9 @@ void Parse_cmd(u8 *cmd)
 // 主循环反复调用，每次最多启动一个动作组
 void Loop_action(void)
 {
-	static u32 last_time = 0;  // 上一次启动动作组
+	static u32 last_time = 0; // 上一次启动动作组
 
-	if (Group.run_status == 0)  // 空闲时直接返回
+	if (Group.run_status == 0) // 空闲时直接返回
 	{
 		return;
 	}
@@ -525,7 +553,7 @@ void Loop_action(void)
 		if (Group.times != 0 && Group.remain == 0)
 		{
 			Group.run_status = 0;
-			USART_Printf(USART_DEBUG, "@GroupDone\r\n");
+			USART_Printf(USART_DEBUG, "@GroupDone");
 			return;
 		}
 		// 启动当前组，随后更新下一次要执行的组号
@@ -542,13 +570,11 @@ void Loop_action(void)
 		}
 		else if (Group.start < Group.end)
 		{
-			Group.current++;  // 正向执行
+			Group.current++; // 正向执行
 		}
 		else
 		{
-			Group.current--;  // 反向执行
+			Group.current--; // 反向执行
 		}
 	}
 }
-
-

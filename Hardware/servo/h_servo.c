@@ -74,7 +74,6 @@ void Servo_MoveTo(uint8_t index, uint16_t target, uint16_t duration)
     {
         return;
     }
-
     // target 为 0 时停止当前运动
     if (target == 0)
     {
