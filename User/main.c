@@ -20,5 +20,7 @@ int main()
 		APP_KEY_Run();
 		APP_USART_Run();
 		Loop_action();
+		APP_PS2_Run();
+
 	}
 }

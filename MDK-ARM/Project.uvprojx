@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_STDPERIPH_DRIVER,STM32F10X_MD</Define>
               <Undefine></Undefine>
-              <IncludePath>..\Start;..\Library;..\User;..\System;..\Hardware;..\Hardware\delay;..\Hardware\OLED;..\Hardware\rcc;..\Hardware\timer;..\Hardware\led;..\Application\app_gpio;..\Hardware\beep;..\Hardware\key;..\Hardware\usart;..\Application\app_usart;..\Hardware\flash;..\Hardware\servo;..\Application\app_servo</IncludePath>
+              <IncludePath>..\Start;..\Library;..\User;..\System;..\Hardware;..\Hardware\delay;..\Hardware\OLED;..\Hardware\rcc;..\Hardware\timer;..\Hardware\led;..\Application\app_gpio;..\Hardware\beep;..\Hardware\key;..\Hardware\usart;..\Application\app_usart;..\Hardware\flash;..\Hardware\servo;..\Application\app_servo;..\Hardware\ps2;..\Application\app_ps2</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -821,6 +821,16 @@
               <FileName>app_servo.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\Application\app_servo\app_servo.h</FilePath>
+            </File>
+            <File>
+              <FileName>app_ps2.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Application\app_ps2\app_ps2.c</FilePath>
+            </File>
+            <File>
+              <FileName>app_ps2.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Application\app_ps2\app_ps2.h</FilePath>
             </File>
           </Files>
         </Group>

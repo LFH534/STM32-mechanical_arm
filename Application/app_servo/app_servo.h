@@ -22,4 +22,6 @@ void Send_action(u8 *str);
 int16_t APP_SERVO_Init(void);
 void Save_action(u8 *str);
 void Loop_action(void);
+void Parse_cmd(u8 *cmd);
+
 #endif
