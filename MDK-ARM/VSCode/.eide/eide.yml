@@ -109,6 +109,8 @@ virtualFolder:
         - path: ../../Application/app_usart/app_usart.h
         - path: ../../Application/app_servo/app_servo.c
         - path: ../../Application/app_servo/app_servo.h
+        - path: ../../Application/app_ps2/app_ps2.c
+        - path: ../../Application/app_ps2/app_ps2.h
       folders: []
 dependenceList: []
 outDir: build
@@ -142,6 +144,7 @@ targets:
         - .cmsis/include
         - ../RTE/_Target 1
         - ../../Hardware/ps2
+        - ../../Application/app_ps2
       libList: []
     excludeList: []
     settings:

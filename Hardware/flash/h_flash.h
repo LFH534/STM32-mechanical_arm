@@ -29,8 +29,6 @@
 #define FLASH_PAGE_TIMEOUT_MS    10
 #define FLASH_SECTOR_TIMEOUT_MS  500
 
-static u8 SectorBuf[SECTORSIZE]; // 扇区临时缓冲区
-
 void SPI_FLASH_ON(u8 x);
 void SPI_FLASH_Init(void);
 int16_t SPI_Set_Speed(uint16_t Speed);

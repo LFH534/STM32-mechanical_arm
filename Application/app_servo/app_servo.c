@@ -220,7 +220,14 @@ int16_t APP_SERVO_Init(void)
 
 	if (Servo_Info.pre_cmd[PRE_CMD_SIZE] == FLAG_VERIFY)
 	{
-		Parse_action(Servo_Info.pre_cmd);
+		if (Servo_Info.pre_cmd[0] == '$')	//开机动作
+		{
+			Parse_cmd(Servo_Info.pre_cmd);
+		}
+		else if (Servo_Info.pre_cmd[0] == '{') // 兼容原来的单帧动作
+		{
+			Parse_action(Servo_Info.pre_cmd);
+		}
 	}
 
 	return 0;
@@ -235,7 +242,8 @@ int16_t APP_SERVO_Init(void)
  * @verbatim
  * <G0000#000P1500T1000!>                 保存第 0 组
  * <G0002#000P1400T1000!#001P1600T1500!>  保存第 2 组
- * <$G0000#000P1500T1500!>                设置开机动作
+ * <$G0000#000P1500T1500!>                设置开机单帧动作
+ * <$DGT:0-4,1!>                          开机执行第 0 至 4 组一次
  * <$!>                                   清除开机动作
  * @endverbatim
  */
@@ -256,26 +264,30 @@ void Save_action(u8 *str)
 		}
 		
 		return;
-	} // 设置开机预存命令 		//<$G0000#000P1500T1500!>
-	else if (str[0] == '<' && str[1] == '$' && str[2] == 'G')
+	}
+	// 保存开机预存命令，例如 <$DGT:0-4,1!>
+	else if (str[0] == '<' && str[1] == '$')
 	{
-
-		// 长度判断,预留\0
 		int len = strlen((char *)str);
-		if (len >= PRE_CMD_SIZE)
+
+		// 禁止预存复位命令，避免上电后反复重启
+		if (len < 5 || len >= PRE_CMD_SIZE || str[len - 2] != '!' ||
+			str[len - 1] != '>' || strcmp((char *)str, "<$RST!>") == 0)
 		{
 			USART_Printf(USART_DEBUG, "E");
 			return;
 		}
-		
-		// 先清空预存命令数组
-		memset(&Servo_Info.pre_cmd, 0, sizeof(Servo_Info.pre_cmd));
 
-		// 将 <$G> 转为 {G}，开机时可直接解析
-		memcpy(Servo_Info.pre_cmd, str + 1, len - 1);
+		// 去掉首尾的 < >，保留 $ 开头的命令
+		memset(Servo_Info.pre_cmd, 0, sizeof(Servo_Info.pre_cmd));
+		memcpy(Servo_Info.pre_cmd, str + 1, len - 2);
 
-		Servo_Info.pre_cmd[0] = '{';
-		Servo_Info.pre_cmd[len - 2] = '}';
+		// 单帧动作仍按 {G...} 保存
+		if (len > 8 && str[2] == 'G' && str[7] == '#')
+		{
+			Servo_Info.pre_cmd[0] = '{';
+			Servo_Info.pre_cmd[len - 2] = '}';
+		}
 		Servo_Info.pre_cmd[PRE_CMD_SIZE] = FLAG_VERIFY;
 		if(Save_Servo_Info() == 0)
 		{
@@ -460,7 +472,7 @@ void Parse_cmd(u8 *cmd)
 		Servo_MoveTo(index, 0, 0);
 		USART_Printf(USART3, "#%03dPDST!", index);
 	}
-	else if (strcmp((char *)cmd, "$RST!") == 0)
+	else if (strcmp((char *)cmd, "$RST!") == 0)	//单片机复位
 	{
 		USART_Printf(USART_DEBUG, "Reset successful\r\n");
 		NVIC_SystemReset();
@@ -471,8 +483,7 @@ void Parse_cmd(u8 *cmd)
 		int temp;
 		if (sscanf((char *)cmd + 5, "%4d-%4d!", &start, &end) == 2) // 解包出查询动作组起始和结尾
 		{
-			if (start >= 0 && start < 10000 &&
-				end >= 0 && end < 10000)
+			if (start >= 0 && start < 10000 && end >= 0 && end < 10000)
 			{
 				if (start > end)
 				{
@@ -508,7 +519,7 @@ void Parse_cmd(u8 *cmd)
 		{
 			if (start >= 0 && start < 10000 && end >= 0 && end < 10000 && times >= 0 && ch == '!')
 			{
-				action_time = 0; // 收到新任务后，第一组无需等待
+				action_time = 0; 
 				Group.start = start;
 				Group.end = end;
 				Group.times = times;
@@ -578,3 +589,33 @@ void Loop_action(void)
 		}
 	}
 }
+
+
+// /**
+//  * @brief 开机舵机自检
+//  */
+// void Servo_SelfTest(void)
+// {
+//     u8 i;
+//     u8 cmd[32];
+    
+//     // 全部舵机回中
+//     Parse_action((u8 *)"#255P1500T1000!");
+//     Delay_ms(1100);
+
+//     // 逐个舵机自检
+//     for (i = 0; i < 6; i++)
+//     {
+//         // 小幅摆动
+//        	sprintf((char *)cmd, "#%03dP1600T0500!", i);
+//         Parse_action(cmd);
+//         Delay_ms(350);
+
+//         // 回到中位
+//         sprintf((char *)cmd, "#%03dP1500T0500!", i);
+//         Parse_action(cmd);
+//         Delay_ms(350);
+//     }
+
+//     APP_Setup_start();
+// }

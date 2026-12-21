@@ -7,7 +7,7 @@ void APP_GPIO_Init(void)
 	SysTick_Init();
 	SWJ_GPIO_Init();
 	LED_Init();
-	BEEP_Init();
+	//BEEP_Init();
 	LED_OFF();
 	BEEP_OFF();
 	KEY_Init();
@@ -18,7 +18,7 @@ void APP_GPIO_Init(void)
 	TIM2_Init(19999, 71);
 	APP_SERVO_Init();
 	Servo_Start();
-	PS2_Init();
+	APP_PS2_Init();
 }
 
 void APP_LED_Run(void)

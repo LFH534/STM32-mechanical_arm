@@ -2,6 +2,7 @@
 
 static GPIO_InitTypeDef GPIO_InitStruct;
 static SPI_InitTypeDef SPI_InitStruct;
+static u8 SectorBuf[SECTORSIZE]; // 扇区临时缓冲区
 /**
  * @brief LED引脚和SPI引脚重合,切换SPI和LED引脚状态
  *
@@ -15,7 +16,6 @@ void SPI_FLASH_ON(u8 x)
 	GPIO_InitStruct.GPIO_Speed = GPIO_Speed_50MHz;
 	if (x) // 打开SPI
 	{
-
 		GPIO_InitStruct.GPIO_Mode = GPIO_Mode_AF_PP; // 复用推挽
 		GPIO_Init(GPIOB, &GPIO_InitStruct);
 		GPIO_SetBits(GPIOB, GPIO_Pin_13);
