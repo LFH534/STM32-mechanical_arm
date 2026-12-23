@@ -11,8 +11,6 @@ void SWJ_GPIO_Init(void)
 int main()
 {
 	APP_GPIO_Init();
-	u16 ID = SPI_FLASH_ReadID();
-	USART_Printf(USART_DEBUG, "ID:%#X\r\n", ID);
 
 	while (1)
 	{
@@ -21,6 +19,5 @@ int main()
 		APP_USART_Run();
 		Loop_action();
 		APP_PS2_Run();
-
 	}
 }

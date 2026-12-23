@@ -48,8 +48,8 @@ void Send_action(u8 *str)
  * #000PSCK+000!      清零偏差
  * #000PDST!          0 号舵机原地停止
  * #255PDST!          全部舵机原地停止
-
  */
+
 void Parse_action(u8 *USARTx_Receive_buf)
 {
 	Send_action(USARTx_Receive_buf); // 发送指令到总线舵机
@@ -140,7 +140,7 @@ void Parse_action(u8 *USARTx_Receive_buf)
 					time = time * 10 + USARTx_Receive_buf[i] - '0';
 					i++;
 				}
-				//printf("index:%d pwm:%f time:%d\r\n", index, pwm, time);
+				// printf("index:%d pwm:%f time:%d\r\n", index, pwm, time);
 				if (index == 255)
 				{
 					for (index = 0; index < SERVO_NUM; index++)
@@ -171,11 +171,14 @@ void Parse_action(u8 *USARTx_Receive_buf)
 static int16_t Save_Servo_Info(void)
 {
 	Servo_Info.flag = FLAG_VERIFY; // 配置有效标志
+	SPI_FLASH_ON(1);			   // spi开
 	int16_t Recv = SPI_FLASH_WriteSector(SERVO_INFO_ADDR, (u8 *)&Servo_Info, sizeof(Servo_Info));
+	SPI_FLASH_ON(0);
 	if (Recv < 0)
 	{
 		return -1;
 	}
+
 	USART_Printf(USART_DEBUG, "Save servo info success\r\n");
 	return 0;
 }
@@ -188,7 +191,9 @@ static int16_t Save_Servo_Info(void)
 static int16_t Read_Servo_Info(void)
 {
 	Servo_Info_t buf;
+	SPI_FLASH_ON(1);
 	int16_t Recv = SPI_FLASH_Read(SERVO_INFO_ADDR, (u8 *)&buf, sizeof(buf));
+	SPI_FLASH_ON(0);
 	if (Recv < 0)
 	{
 		return -1;
@@ -220,7 +225,7 @@ int16_t APP_SERVO_Init(void)
 
 	if (Servo_Info.pre_cmd[PRE_CMD_SIZE] == FLAG_VERIFY)
 	{
-		if (Servo_Info.pre_cmd[0] == '$')	//开机动作
+		if (Servo_Info.pre_cmd[0] == '$') // 开机动作
 		{
 			Parse_cmd(Servo_Info.pre_cmd);
 		}
@@ -249,20 +254,20 @@ int16_t APP_SERVO_Init(void)
  */
 void Save_action(u8 *str)
 {
-	Group.run_status = 0;	//结束旧循环避免新动作被旧动作组执行	
+	Group.run_status = 0; // 结束旧循环避免新动作被旧动作组执行
 	// 清除开机预存命令	<$!>
 	if (str[0] == '<' && str[1] == '$' && str[2] == '!' && str[3] == '>')
 	{
 		memset(&Servo_Info.pre_cmd[PRE_CMD_SIZE], 0, sizeof(Servo_Info.pre_cmd[PRE_CMD_SIZE]));
-		if (Save_Servo_Info()==0)
+		if (Save_Servo_Info() == 0)
 		{
-			USART_Printf(USART_DEBUG,"@CLEAR PRE_CMD OK!");
-		}else
+			USART_Printf(USART_DEBUG, "@CLEAR PRE_CMD OK!");
+		}
+		else
 		{
-			USART_Printf(USART_DEBUG,"E");
+			USART_Printf(USART_DEBUG, "E");
 			return;
 		}
-		
 		return;
 	}
 	// 保存开机预存命令，例如 <$DGT:0-4,1!>
@@ -289,10 +294,11 @@ void Save_action(u8 *str)
 			Servo_Info.pre_cmd[len - 2] = '}';
 		}
 		Servo_Info.pre_cmd[PRE_CMD_SIZE] = FLAG_VERIFY;
-		if(Save_Servo_Info() == 0)
+		if (Save_Servo_Info() == 0)
 		{
-			USART_Printf(USART_DEBUG,"@SET PRE_CMD OK!");
-		}else
+			USART_Printf(USART_DEBUG, "@SET PRE_CMD OK!");
+		}
+		else
 		{
 			USART_Printf(USART_DEBUG, "E");
 			return;
@@ -311,7 +317,7 @@ void Save_action(u8 *str)
 				USART_Printf(USART_DEBUG, "E");
 				return;
 			}
-				
+
 			Group_index = Group_index * 10 + (str[i] - '0');
 		}
 
@@ -328,7 +334,7 @@ void Save_action(u8 *str)
 		// 替换<>为{}.保证后续读取的时候直接执行
 		str[0] = '{';
 		str[len - 1] = '}';
-
+		SPI_FLASH_ON(1);
 		if (SPI_FLASH_WriteSector(Group_addr, str, len + 1) == 0)
 		{
 			USART_Printf(USART_DEBUG, "A");
@@ -337,6 +343,7 @@ void Save_action(u8 *str)
 		{
 			USART_Printf(USART_DEBUG, "E");
 		}
+		SPI_FLASH_ON(0);
 	}
 }
 
@@ -353,7 +360,11 @@ static void Print_group(int start, int end)
 
 	for (int i = start; i <= end; i++)
 	{
-		if (SPI_FLASH_Read((i * ACTION_SIZE), buf, ACTION_SIZE) < 0) // 判断是否读取成功
+		SPI_FLASH_ON(1);
+		int16_t Recv = SPI_FLASH_Read(i * ACTION_SIZE, buf, ACTION_SIZE);
+		SPI_FLASH_ON(0);
+
+		if (Recv < 0)
 		{
 			continue;
 		}
@@ -411,10 +422,15 @@ uint16_t GetMaxTime(u8 *str)
 static void Do_group_once(int gid)
 {
 	u8 buf[ACTION_SIZE];
-	if (SPI_FLASH_Read(gid * ACTION_SIZE, buf, ACTION_SIZE) < 0)
+	SPI_FLASH_ON(1);
+	int16_t Recv = SPI_FLASH_Read(gid * ACTION_SIZE, buf, ACTION_SIZE);
+	SPI_FLASH_ON(0);
+
+	if (Recv < 0)
 	{
 		return;
 	}
+
 	buf[ACTION_SIZE - 1] = '\0';
 
 	if (buf[0] == '{' && buf[1] == 'G')
@@ -448,7 +464,7 @@ static void Do_group_once(int gid)
  */
 void Parse_cmd(u8 *cmd)
 {
-	
+
 	if (strcmp((char *)cmd, "$DRS!") == 0) // 通信测试
 	{
 		USART_Printf(USART_DEBUG, "Communication test successful\r\n");
@@ -472,7 +488,7 @@ void Parse_cmd(u8 *cmd)
 		Servo_MoveTo(index, 0, 0);
 		USART_Printf(USART3, "#%03dPDST!", index);
 	}
-	else if (strcmp((char *)cmd, "$RST!") == 0)	//单片机复位
+	else if (strcmp((char *)cmd, "$RST!") == 0) // 单片机复位
 	{
 		USART_Printf(USART_DEBUG, "Reset successful\r\n");
 		NVIC_SystemReset();
@@ -504,7 +520,7 @@ void Parse_cmd(u8 *cmd)
 		{
 			if (gid >= 0 && gid < 10000 && end == '!')
 			{
-				Group.run_status = 0;	// 退出原有动作组循环,下一次旧循环动作组不执行
+				Group.run_status = 0; // 退出原有动作组循环,下一次旧循环动作组不执行
 				Do_group_once(gid);
 			}
 		}
@@ -519,7 +535,7 @@ void Parse_cmd(u8 *cmd)
 		{
 			if (start >= 0 && start < 10000 && end >= 0 && end < 10000 && times >= 0 && ch == '!')
 			{
-				action_time = 0; 
+				action_time = 0;
 				Group.start = start;
 				Group.end = end;
 				Group.times = times;
@@ -589,33 +605,3 @@ void Loop_action(void)
 		}
 	}
 }
-
-
-// /**
-//  * @brief 开机舵机自检
-//  */
-// void Servo_SelfTest(void)
-// {
-//     u8 i;
-//     u8 cmd[32];
-    
-//     // 全部舵机回中
-//     Parse_action((u8 *)"#255P1500T1000!");
-//     Delay_ms(1100);
-
-//     // 逐个舵机自检
-//     for (i = 0; i < 6; i++)
-//     {
-//         // 小幅摆动
-//        	sprintf((char *)cmd, "#%03dP1600T0500!", i);
-//         Parse_action(cmd);
-//         Delay_ms(350);
-
-//         // 回到中位
-//         sprintf((char *)cmd, "#%03dP1500T0500!", i);
-//         Parse_action(cmd);
-//         Delay_ms(350);
-//     }
-
-//     APP_Setup_start();
-// }

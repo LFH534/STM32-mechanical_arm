@@ -6,8 +6,7 @@ packDir: null
 srcDirs: []
 virtualFolder:
   name: <virtual_root>
-  files:
-    - path: ../../README.md
+  files: []
   folders:
     - name: Start
       files:
@@ -141,10 +140,10 @@ targets:
         - ../../Hardware/flash
         - ../../Hardware/servo
         - ../../Application/app_servo
-        - .cmsis/include
-        - ../RTE/_Target 1
         - ../../Hardware/ps2
         - ../../Application/app_ps2
+        - .cmsis/include
+        - ../RTE/_Target 1
       libList: []
     excludeList: []
     settings:
@@ -263,4 +262,9 @@ targets:
         otherCmds: ""
         proType: 1
         speed: 8000
-    uploader: JLink
+      OpenOCD:
+        baseAddr: "0x08000000"
+        bin: ""
+        interface: stlink
+        target: stm32f1x
+    uploader: OpenOCD

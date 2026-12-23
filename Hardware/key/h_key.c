@@ -8,7 +8,7 @@ static u32 KEY2_PressTime = 0;	  // 按下时间
 
 static KEY_STATE KEY1_State = KEY_IDLE;
 static KEY_STATE KEY2_State = KEY_IDLE;
-static volatile  KEY_Event KEY1_Event = KEY_NONE;
+static KEY_Event KEY1_Event = KEY_NONE;
 static KEY_Event KEY2_Event = KEY_NONE;
 
 /// @brief 按键初始化
@@ -31,13 +31,13 @@ void KEY_Scan(void)
 {
 	switch (KEY1_State)
 	{
-	case KEY_IDLE:
+	case KEY_IDLE:	//空闲状态
 		if (KEY1_Get() == 0)
 		{
-			KEY1_State = KEY_DEBOUNCE;
+			KEY1_State = KEY_DEBOUNCE;	//按下消抖
 		}
 		break;
-	case KEY_DEBOUNCE:
+	case KEY_DEBOUNCE:	//按下消抖
 		if (KEY1_Get() == 0)
 		{
 			KEY1_DebounceTime++;

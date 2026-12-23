@@ -7,7 +7,7 @@ void APP_GPIO_Init(void)
 	SysTick_Init();
 	SWJ_GPIO_Init();
 	LED_Init();
-	//BEEP_Init();
+	BEEP_Init();
 	LED_OFF();
 	BEEP_OFF();
 	KEY_Init();
@@ -19,6 +19,7 @@ void APP_GPIO_Init(void)
 	APP_SERVO_Init();
 	Servo_Start();
 	APP_PS2_Init();
+	SPI_FLASH_ON(0);
 }
 
 void APP_LED_Run(void)
@@ -56,15 +57,15 @@ void APP_KEY_Run(void)
 	{
 		APP_Setup_start();
 		SPI_FLASH_ON(1);
-		u8 a, b;
-		a = 0;
-		b = 0;
-		a = SPI_FLASH_ReadByte(0);
-		a++;
-		b++;
-		USART_Printf(USART_DEBUG, "a=%d,b=%d\r\n", a, b);
+		//u8 a, b;
+		//a = 0;
+		//b = 0;
+		//a = SPI_FLASH_ReadByte(0);
+		//a++;
+		//b++;
+		//USART_Printf(USART_DEBUG, "a=%d,b=%d\r\n", a, b);
 		SPI_FLASH_EraseSector(0);
-		SPI_FLASH_WriteByte(0, a);
+		//SPI_FLASH_WriteByte(0, a);
 	}
 	else if (KEY1_Event == KEY_ELONG)
 	{

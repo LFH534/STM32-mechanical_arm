@@ -13,9 +13,12 @@ void BEEP_Init(void)
 }
 
 
-/// @brief 
-/// @param times 
-/// @param delay 
+/**
+ * @brief 蜂鸣器开
+ * 
+ * @param times 几次
+ * @param delay 多久
+ */
 void BEEP_ON_Times(u32 times,u32 delay)
 {
 	int i;

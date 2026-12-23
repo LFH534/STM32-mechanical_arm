@@ -5,7 +5,7 @@ void rcc_init(void)
     //ErrorStatus HSEStartUpStatus;   //定义状态变量
 
     RCC_DeInit(); //重置RCC时钟配置为默认重置状态
-    RCC_HSEConfig(RCC_HSE_ON);      //开启外部高速时钟
+    RCC_HSEConfig(RCC_HSE_ON);   //开启外部高速时钟
     //HSEStartUpStatus = ; //HSE启动状态
 
     while(RCC_WaitForHSEStartUp() == ERROR);   //等待外部时钟启动完成

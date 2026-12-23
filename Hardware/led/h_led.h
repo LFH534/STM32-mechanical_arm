@@ -12,7 +12,6 @@
 #define LED_OFF() GPIO_SetBits(LED_GPIO_PORT,LED_GPIO_Pin)
 #define LED_TOGGLE() GPIO_WriteBit(LED_GPIO_PORT,LED_GPIO_Pin,(BitAction)(!(LED_GET_LEVEL())))
 
-
 void LED_Init(void);
 
 #endif

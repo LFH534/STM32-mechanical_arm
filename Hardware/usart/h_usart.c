@@ -46,8 +46,8 @@ void USART1_Init(u32 baud)
     NVIC_InitTypeDef NVIC_InitStruct;
     NVIC_InitStruct.NVIC_IRQChannel = USART1_IRQn;
     NVIC_InitStruct.NVIC_IRQChannelCmd = ENABLE;
-    NVIC_InitStruct.NVIC_IRQChannelPreemptionPriority = 1;
-    NVIC_InitStruct.NVIC_IRQChannelSubPriority = 0;
+    NVIC_InitStruct.NVIC_IRQChannelPreemptionPriority = 1;  //抢占优先级
+    NVIC_InitStruct.NVIC_IRQChannelSubPriority = 0; //相应优先级
     NVIC_Init(&NVIC_InitStruct);
 
     // 关闭发送中断,开启接收中断
@@ -109,8 +109,7 @@ void USART3_Init(u32 baud)
  */
 void USART_SendByte(USART_TypeDef *USARTx, u8 data)
 {
-    while (USART_GetFlagStatus(USARTx, USART_FLAG_TXE) == RESET)
-        ;
+    while (USART_GetFlagStatus(USARTx, USART_FLAG_TXE) == RESET);
     USART_SendData(USARTx, data);
 }
 
@@ -128,8 +127,7 @@ void USART_SendString(USART_TypeDef *USARTx, unsigned char *str)
         USART_SendByte(USARTx, str[i]);
         i++;
     }
-    while (USART_GetFlagStatus(USARTx, USART_FLAG_TC) == RESET)
-        ;
+    while (USART_GetFlagStatus(USARTx, USART_FLAG_TC) == RESET);
 }
 
 /**
@@ -144,6 +142,7 @@ void USART_SendNum(USART_TypeDef *USARTx, int num)
     sprintf((char *)str, "%d", num);
     USART_SendString(USARTx, str);
 }
+
 /**
  * @brief 格式化打印
  *

@@ -3,6 +3,7 @@
 static GPIO_InitTypeDef GPIO_InitStruct;
 static SPI_InitTypeDef SPI_InitStruct;
 static u8 SectorBuf[SECTORSIZE]; // 扇区临时缓冲区
+
 /**
  * @brief LED引脚和SPI引脚重合,切换SPI和LED引脚状态
  *
@@ -55,7 +56,6 @@ void SPI_FLASH_Init(void)
 	GPIO_Init(GPIOB, &GPIO_InitStruct);
 
 	// SPI初始化
-
 	SPI_InitStruct.SPI_BaudRatePrescaler = SPI_BaudRatePrescaler_256; // 波特率预分频
 	SPI_InitStruct.SPI_CPHA = SPI_CPHA_2Edge;						  // 第二个时钟边沿采样
 	SPI_InitStruct.SPI_CPOL = SPI_CPOL_High;						  // 时钟空闲时为高电平
@@ -133,7 +133,7 @@ int32_t SPI_FLASH_ReadID(void)
 	u16 Temp = 0;
 	int16_t Data1;
 	int16_t Data2;
-
+	
 	SPI_FLASH_CS(0);
 	if (SPI_FLASH_ReadWriteByte(W25X_ManufactDeviceID) == -1)
 	{
@@ -363,7 +363,7 @@ int16_t SPI_FLASH_EraseSector(u32 Address)
 		{
 			return -1;
 		}
-		if ((Data & 0x01) == RESET)
+		if ((Data & W25X_BUSY) == RESET)
 		{
 			break;
 		}
@@ -417,7 +417,7 @@ int16_t SPI_FLASH_EraseSector(u32 Address)
 		{
 			return -1;
 		}
-		if ((Data & 0x01) == RESET)
+		if ((Data & W25X_BUSY) == RESET)
 		{
 			break;
 		}
@@ -544,7 +544,7 @@ int16_t SPI_FLASH_WriteByte(u32 Address, u8 Data)
 			return -1;
 		}
 
-		if ((Res & 0x01) == RESET)
+		if ((Res & W25X_BUSY) == RESET)
 		{
 			break;
 		}
@@ -861,7 +861,7 @@ int16_t SPI_FLASH_EraseChip(void)
 	{
 		return -1;
 	}
-
+	
 	SPI_FLASH_CS(0);
 	Data = SPI_FLASH_ReadWriteByte(W25X_ChipErase);
 	if (Data < 0)

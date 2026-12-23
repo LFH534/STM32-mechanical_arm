@@ -8,9 +8,9 @@
 #define SERVO_PHASE_LOW     1
 
 // 舵机状态
-static volatile u16 servo_pulse;
-static volatile u8 servo_index;
-static volatile u8 servo_phase;
+static volatile u16 servo_pulse;    //脉宽
+static volatile u8 servo_index; //舵机编号
+static volatile u8 servo_phase; //本次输出脉宽
 
 // SysTick 毫秒计数
 static volatile u32 systick_ms = 0;
@@ -70,11 +70,11 @@ void TIM2_Init(u16 arr, u16 psc)
 
     TIM_TimeBaseInit(TIM2, &TIM_InitStruct);
 
-    // 关闭外设预加载寄存器,中断中需要动态修改 ARR
+    // 关闭外设预加载寄存器,中断中需要动态修改ARR
     TIM_ARRPreloadConfig(TIM2, DISABLE);
 
     // 开启更新中断
-    TIM_ClearITPendingBit(TIM2, TIM_IT_Update);
+    TIM_ClearITPendingBit(TIM2, TIM_IT_Update); 
     TIM_ITConfig(TIM2, TIM_IT_Update, ENABLE);
 
     NVIC_InitTypeDef NVIC_InitStruct;
@@ -118,7 +118,7 @@ void TIM2_IRQHandler(void)
     {
         return;
     }
-
+    
     TIM_ClearITPendingBit(TIM2, TIM_IT_Update);
 
     // 当前舵机已经完成一轮，切换回第一路
@@ -126,6 +126,7 @@ void TIM2_IRQHandler(void)
     {
         servo_index = 0;
     }
+    
     if (servo_phase == SERVO_PHASE_HIGH)
     {
         //读取当前舵机脉宽
